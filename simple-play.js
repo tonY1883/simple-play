@@ -54,7 +54,11 @@ class SimplePlay {
     //trigger hooks
     /** Callback triggers after the track list is loaded from server */
     ontracksloaded;
-    /** Callback triggers after the individual track is selected */
+    /**
+     * Callback triggers after the individual track is selected.
+     *
+     * This fires after media seession data is set and immediately before playback start.
+     *  */
     ontrackset;
     /** Callback triggers on track play/resume */
     onplay;
@@ -62,6 +66,8 @@ class SimplePlay {
     onplayend;
     /** Callback triggers on track stop */
     onstop;
+    /** Callback triggers on volume change */
+    onvolumechange;
     /** Callback triggers on track pause */
     onpause;
     /** Hook for processing Media Session API metadata.*/
@@ -69,6 +75,7 @@ class SimplePlay {
     constructor() {
         //setup media
         this.#dBHelper = new MusicDBHelper("music_index");
+        this.#currentTrack = null;
         this.#trackPlayer = new Audio();
         this.#audioContext = new AudioContext();
         const hook = () => this.#audioContext.resume();
@@ -76,7 +83,7 @@ class SimplePlay {
             window.addEventListener(evt, hook, { once: true });
         });
         this.#source = this.#audioContext.createMediaElementSource(this.#trackPlayer);
-        this.#lineOutNode = this.#audioContext.createMediaStreamDestination();
+        this.#lineOutNode = this.#audioContext.createGain();
         this.#source.connect(this.#lineOutNode);
         this.#trackPlayer.onerror = () => {
             console.error("Cannot play selected track: ", this.#trackPlayer.error);
@@ -115,14 +122,7 @@ class SimplePlay {
                 this.#randomSetTrack();
             }
         };
-        //setup volume setting
-        //volume processing
-        this.#volumeAdjustor = new GainNode(this.#audioContext);
-        this.#source.connect(this.#volumeAdjustor).connect(this.#audioContext.destination);
-        const initialVolume = Number(localStorage.getItem(_a.VOLUME_PERSISTENCE_KEY) ?? 0.5); //initialize from stored value
-        this.setVolume(initialVolume);
-        this.#albumArts = new Map();
-        this.#currentTrack = null;
+        //media session API integration
         if ("mediaSession" in navigator) {
             navigator.mediaSession.setActionHandler("play", () => {
                 this.play();
@@ -138,6 +138,13 @@ class SimplePlay {
             });
         }
         this.onsetmediasessionmeta = (data) => data;
+        //setup volume setting
+        //volume processing
+        this.#volumeAdjustor = new GainNode(this.#audioContext);
+        this.#source.connect(this.#volumeAdjustor).connect(this.#audioContext.destination);
+        const initialVolume = Number(localStorage.getItem(_a.VOLUME_PERSISTENCE_KEY) ?? 0.5); //initialize from stored value
+        this.setVolume(initialVolume);
+        this.#albumArts = new Map();
     }
     static formatTime(duration) {
         if (isNaN(duration)) {
@@ -646,6 +653,12 @@ class SimplePlay {
         this.#volumeLevel = value;
         this.#volumeAdjustor.gain.value = this.#volumeLevel;
         localStorage.setItem(_a.VOLUME_PERSISTENCE_KEY, value.toString());
+        if (!!this.onvolumechange) {
+            this.onvolumechange(this.#volumeLevel);
+        }
+        if (!!this.#volumeControl) {
+            this.#volumeControl.value = this.#volumeLevel.toString();
+        }
     }
     set volumeControlSteps(totalSteps) {
         if (totalSteps <= 1) {
@@ -673,9 +686,6 @@ class SimplePlay {
             change = 0 - change;
         }
         this.setVolume(this.#volumeLevel + change);
-        if (!!this.#volumeControl) {
-            this.#volumeControl.value = this.#volumeLevel.toString();
-        }
     }
     /**
      * Toggles looping.
@@ -744,6 +754,9 @@ class SimplePlay {
      */
     get lineOut() {
         return this.#lineOutNode;
+    }
+    get context() {
+        return this.#audioContext;
     }
 }
 _a = SimplePlay;
