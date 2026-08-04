@@ -74,7 +74,7 @@ class SimplePlay {
     onsetmediasessionmeta;
     constructor() {
         //setup media
-        this.#dBHelper = new MusicDBHelper("music_index");
+        this.#dBHelper = new MusicDBHelper();
         this.#currentTrack = null;
         this.#trackPlayer = new Audio();
         this.#audioContext = new AudioContext();
@@ -1009,6 +1009,9 @@ class MusicDBHelper extends IndexdDBHelper {
     static TRACKS_STORE_NAME = "tracks";
     static COVER_STORE_NAME = "cover";
     static INDEX_HASH_KEY = "index-hash";
+    constructor() {
+        super("simple_play");
+    }
     onCreate(db) {
         db.createObjectStore(MusicDBHelper.INDEX_HASH_KEY);
         const trackStore = db.createObjectStore(MusicDBHelper.TRACKS_STORE_NAME, { keyPath: "index" });
