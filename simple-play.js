@@ -246,7 +246,9 @@ class SimplePlay {
         this.#volumeControl.addEventListener("wheel", (e) => {
             e.preventDefault();
             e.stopPropagation();
-            this.changeVolumeByStep(e.deltaY < 0);
+            if (!this.#volumeControl.disabled) {
+                this.changeVolumeByStep(e.deltaY < 0);
+            }
         });
     }
     /**
