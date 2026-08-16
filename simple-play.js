@@ -35,6 +35,7 @@ class SimplePlay {
     #volumeLevel = 1;
     #isRandom = false;
     #volumeControlSteps = 255;
+    #maxVolume = 1;
     static VOLUME_PERSISTENCE_KEY = "volume";
     #trackAlbumDisplay;
     #albumPlaceholder = "Unknown Album";
@@ -242,14 +243,16 @@ class SimplePlay {
         this.#volumeControl = ele;
         this.#volumeControl.step = (100 / this.#volumeControlSteps / 100).toString();
         this.#volumeControl.value = this.#volumeLevel.toString();
-        this.#volumeControl.addEventListener("input", (e) => this.setVolume(Number(this.#volumeControl.value)));
-        this.#volumeControl.addEventListener("wheel", (e) => {
+        this.#volumeControl.min = "0";
+        this.#volumeControl.max = this.#maxVolume.toString();
+        this.#volumeControl.oninput = (e) => this.setVolume(Number(this.#volumeControl.value));
+        this.#volumeControl.onwheel = (e) => {
             e.preventDefault();
             e.stopPropagation();
             if (!this.#volumeControl.disabled) {
                 this.changeVolumeByStep(e.deltaY < 0);
             }
-        });
+        };
     }
     /**
      * Configure the UI for displaying list of avilable tracks for user to select.
@@ -635,7 +638,7 @@ class SimplePlay {
         return null;
     }
     /**
-     * Get the current playback volume ranging from 0 - 1;
+     * Get the current playback volume;
      */
     get playbackVolume() {
         return this.#volumeLevel;
@@ -644,13 +647,29 @@ class SimplePlay {
      * Get the current playback volume level in terms of {@linkcode volumeControlSteps}.
      */
     get playbackVolumeLevel() {
-        return Math.floor(this.#volumeLevel / (1 / this.#volumeControlSteps));
+        return Math.floor(this.#volumeLevel / (this.#maxVolume / this.#volumeControlSteps));
+    }
+    /**
+     * Set the maxnimum allowed volume level, in terms of multiples of the source audio volume.
+     *
+     * The default maximum volume level is `1`.
+     * @param maxVolume
+     */
+    setMaxVolume(maxVolume) {
+        if (maxVolume <= 0) {
+            console.error(`invalid max volume configuration ${maxVolume}, ignoring`);
+            return;
+        }
+        this.#maxVolume = maxVolume;
+        if (!!this.#volumeControl) {
+            this.setVolumeControl(this.#volumeControl);
+        }
     }
     /**
      * Set the playback volume level. Value level ranges from 0 - 1 (inclusive).
      */
     setVolume(value) {
-        value = Math.max(0, Math.min(1, value)); //clamp value to valid range
+        value = Math.max(0, Math.min(this.#maxVolume, value)); //clamp value to valid range
         console.info(`Setting volume to ${value}x`);
         this.#volumeLevel = value;
         this.#volumeAdjustor.gain.value = this.#volumeLevel;
@@ -669,7 +688,7 @@ class SimplePlay {
         }
         this.#volumeControlSteps = totalSteps;
         if (!!this.#volumeControl) {
-            this.#volumeControl.step = (100 / this.#volumeControlSteps / 100).toString();
+            this.#volumeControl.step = (this.#maxVolume / this.#volumeControlSteps).toString();
         }
     }
     /**
@@ -683,7 +702,7 @@ class SimplePlay {
      * @param increase boolean, pass in `true` to increase volume by 1 step, otherwise to decrease by 1 step.
      */
     changeVolumeByStep(increase) {
-        let change = 100 / this.#volumeControlSteps / 100;
+        let change = this.#maxVolume / this.#volumeControlSteps;
         if (!increase) {
             change = 0 - change;
         }
