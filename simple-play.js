@@ -35,6 +35,7 @@ class SimplePlay {
     #volumeLevel = 1;
     #isRandom = false;
     #volumeControlSteps = 255;
+    #maxVolume = 1;
     static VOLUME_PERSISTENCE_KEY = "volume";
     #trackAlbumDisplay;
     #albumPlaceholder = "Unknown Album";
@@ -54,7 +55,11 @@ class SimplePlay {
     //trigger hooks
     /** Callback triggers after the track list is loaded from server */
     ontracksloaded;
-    /** Callback triggers after the individual track is selected */
+    /**
+     * Callback triggers after the individual track is selected.
+     *
+     * This fires after media seession data is set and immediately before playback start.
+     *  */
     ontrackset;
     /** Callback triggers on track play/resume */
     onplay;
@@ -62,13 +67,16 @@ class SimplePlay {
     onplayend;
     /** Callback triggers on track stop */
     onstop;
+    /** Callback triggers on volume change */
+    onvolumechange;
     /** Callback triggers on track pause */
     onpause;
     /** Hook for processing Media Session API metadata.*/
     onsetmediasessionmeta;
     constructor() {
         //setup media
-        this.#dBHelper = new MusicDBHelper("music_index");
+        this.#dBHelper = new MusicDBHelper();
+        this.#currentTrack = null;
         this.#trackPlayer = new Audio();
         this.#audioContext = new AudioContext();
         const hook = () => this.#audioContext.resume();
@@ -76,7 +84,7 @@ class SimplePlay {
             window.addEventListener(evt, hook, { once: true });
         });
         this.#source = this.#audioContext.createMediaElementSource(this.#trackPlayer);
-        this.#lineOutNode = this.#audioContext.createMediaStreamDestination();
+        this.#lineOutNode = this.#audioContext.createGain();
         this.#source.connect(this.#lineOutNode);
         this.#trackPlayer.onerror = () => {
             console.error("Cannot play selected track: ", this.#trackPlayer.error);
@@ -115,14 +123,7 @@ class SimplePlay {
                 this.#randomSetTrack();
             }
         };
-        //setup volume setting
-        //volume processing
-        this.#volumeAdjustor = new GainNode(this.#audioContext);
-        this.#source.connect(this.#volumeAdjustor).connect(this.#audioContext.destination);
-        const initialVolume = Number(localStorage.getItem(_a.VOLUME_PERSISTENCE_KEY) ?? 0.5); //initialize from stored value
-        this.setVolume(initialVolume);
-        this.#albumArts = new Map();
-        this.#currentTrack = null;
+        //media session API integration
         if ("mediaSession" in navigator) {
             navigator.mediaSession.setActionHandler("play", () => {
                 this.play();
@@ -138,6 +139,13 @@ class SimplePlay {
             });
         }
         this.onsetmediasessionmeta = (data) => data;
+        //setup volume setting
+        //volume processing
+        this.#volumeAdjustor = new GainNode(this.#audioContext);
+        this.#source.connect(this.#volumeAdjustor).connect(this.#audioContext.destination);
+        const initialVolume = Number(localStorage.getItem(_a.VOLUME_PERSISTENCE_KEY) ?? 0.5); //initialize from stored value
+        this.setVolume(initialVolume);
+        this.#albumArts = new Map();
     }
     static formatTime(duration) {
         if (isNaN(duration)) {
@@ -235,12 +243,16 @@ class SimplePlay {
         this.#volumeControl = ele;
         this.#volumeControl.step = (100 / this.#volumeControlSteps / 100).toString();
         this.#volumeControl.value = this.#volumeLevel.toString();
-        this.#volumeControl.addEventListener("input", (e) => this.setVolume(Number(this.#volumeControl.value)));
-        this.#volumeControl.addEventListener("wheel", (e) => {
+        this.#volumeControl.min = "0";
+        this.#volumeControl.max = this.#maxVolume.toString();
+        this.#volumeControl.oninput = (e) => this.setVolume(Number(this.#volumeControl.value));
+        this.#volumeControl.onwheel = (e) => {
             e.preventDefault();
             e.stopPropagation();
-            this.changeVolumeByStep(e.deltaY < 0);
-        });
+            if (!this.#volumeControl.disabled) {
+                this.changeVolumeByStep(e.deltaY < 0);
+            }
+        };
     }
     /**
      * Configure the UI for displaying list of avilable tracks for user to select.
@@ -626,7 +638,7 @@ class SimplePlay {
         return null;
     }
     /**
-     * Get the current playback volume ranging from 0 - 1;
+     * Get the current playback volume;
      */
     get playbackVolume() {
         return this.#volumeLevel;
@@ -635,17 +647,39 @@ class SimplePlay {
      * Get the current playback volume level in terms of {@linkcode volumeControlSteps}.
      */
     get playbackVolumeLevel() {
-        return Math.floor(this.#volumeLevel / (1 / this.#volumeControlSteps));
+        return Math.floor(this.#volumeLevel / (this.#maxVolume / this.#volumeControlSteps));
+    }
+    /**
+     * Set the maxnimum allowed volume level, in terms of multiples of the source audio volume.
+     *
+     * The default maximum volume level is `1`.
+     * @param maxVolume
+     */
+    setMaxVolume(maxVolume) {
+        if (maxVolume <= 0) {
+            console.error(`invalid max volume configuration ${maxVolume}, ignoring`);
+            return;
+        }
+        this.#maxVolume = maxVolume;
+        if (!!this.#volumeControl) {
+            this.setVolumeControl(this.#volumeControl);
+        }
     }
     /**
      * Set the playback volume level. Value level ranges from 0 - 1 (inclusive).
      */
     setVolume(value) {
-        value = Math.max(0, Math.min(1, value)); //clamp value to valid range
+        value = Math.max(0, Math.min(this.#maxVolume, value)); //clamp value to valid range
         console.info(`Setting volume to ${value}x`);
         this.#volumeLevel = value;
         this.#volumeAdjustor.gain.value = this.#volumeLevel;
         localStorage.setItem(_a.VOLUME_PERSISTENCE_KEY, value.toString());
+        if (!!this.onvolumechange) {
+            this.onvolumechange(this.#volumeLevel);
+        }
+        if (!!this.#volumeControl) {
+            this.#volumeControl.value = this.#volumeLevel.toString();
+        }
     }
     set volumeControlSteps(totalSteps) {
         if (totalSteps <= 1) {
@@ -654,7 +688,7 @@ class SimplePlay {
         }
         this.#volumeControlSteps = totalSteps;
         if (!!this.#volumeControl) {
-            this.#volumeControl.step = (100 / this.#volumeControlSteps / 100).toString();
+            this.#volumeControl.step = (this.#maxVolume / this.#volumeControlSteps).toString();
         }
     }
     /**
@@ -668,14 +702,11 @@ class SimplePlay {
      * @param increase boolean, pass in `true` to increase volume by 1 step, otherwise to decrease by 1 step.
      */
     changeVolumeByStep(increase) {
-        let change = 100 / this.#volumeControlSteps / 100;
+        let change = this.#maxVolume / this.#volumeControlSteps;
         if (!increase) {
             change = 0 - change;
         }
         this.setVolume(this.#volumeLevel + change);
-        if (!!this.#volumeControl) {
-            this.#volumeControl.value = this.#volumeLevel.toString();
-        }
     }
     /**
      * Toggles looping.
@@ -744,6 +775,9 @@ class SimplePlay {
      */
     get lineOut() {
         return this.#lineOutNode;
+    }
+    get context() {
+        return this.#audioContext;
     }
 }
 _a = SimplePlay;
@@ -996,6 +1030,9 @@ class MusicDBHelper extends IndexdDBHelper {
     static TRACKS_STORE_NAME = "tracks";
     static COVER_STORE_NAME = "cover";
     static INDEX_HASH_KEY = "index-hash";
+    constructor() {
+        super("simple_play");
+    }
     onCreate(db) {
         db.createObjectStore(MusicDBHelper.INDEX_HASH_KEY);
         const trackStore = db.createObjectStore(MusicDBHelper.TRACKS_STORE_NAME, { keyPath: "index" });
