@@ -79,10 +79,6 @@ class SimplePlay {
         this.#currentTrack = null;
         this.#trackPlayer = new Audio();
         this.#audioContext = new AudioContext();
-        const hook = () => this.#audioContext.resume();
-        ["click", "keydown", "touchstart"].forEach((evt) => {
-            window.addEventListener(evt, hook, { once: true });
-        });
         this.#source = this.#audioContext.createMediaElementSource(this.#trackPlayer);
         this.#lineOutNode = this.#audioContext.createGain();
         this.#source.connect(this.#lineOutNode);
@@ -507,6 +503,9 @@ class SimplePlay {
                     }
                     if (!!this.ontrackset) {
                         this.ontrackset();
+                    }
+                    if (this.#audioContext.state !== "running") {
+                        this.#audioContext.resume();
                     }
                     this.#playTrack();
                 });
