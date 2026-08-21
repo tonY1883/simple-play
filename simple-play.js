@@ -106,7 +106,12 @@ class SimplePlay {
                 this.#trackSeekbar.value = this.currentTrackElapsedTime?.toString() || "0";
             }
             if (!!this.onplayend && !this.#seeking && this.currentTrackRemainingTime === 0) {
-                this.onplayend();
+                try {
+                    this.onplayend();
+                }
+                catch (error) {
+                    console.error("Fail to execute onplayend()", error);
+                }
             }
         };
         this.#trackPlayer.onended = () => {
@@ -499,10 +504,22 @@ class SimplePlay {
                         this.#trackAlbumArtDisplay.appendChild(this.#albumArtPlaceholder);
                     }
                     if ("mediaSession" in navigator) {
-                        navigator.mediaSession.metadata = new MediaMetadata(this.onsetmediasessionmeta(meta));
+                        try {
+                            const metaData = !!this.onsetmediasessionmeta ? this.onsetmediasessionmeta(meta) : meta;
+                            navigator.mediaSession.metadata = new MediaMetadata(metaData);
+                        }
+                        catch (error) {
+                            console.error("Unable to set media metadata, falling back to default", error);
+                            navigator.mediaSession.metadata = new MediaMetadata(meta);
+                        }
                     }
                     if (!!this.ontrackset) {
-                        this.ontrackset();
+                        try {
+                            this.ontrackset();
+                        }
+                        catch (error) {
+                            console.error("Fail to execute ontrackset()", error);
+                        }
                     }
                     if (this.#audioContext.state !== "running") {
                         this.#audioContext.resume();
@@ -554,7 +571,12 @@ class SimplePlay {
                     navigator.mediaSession.playbackState = "playing";
                 }
                 if (!!this.onplay) {
-                    this.onplay();
+                    try {
+                        this.onplay();
+                    }
+                    catch (error) {
+                        console.error("Fail to execute onplay()", error);
+                    }
                 }
             })
                 .catch((e) => {
@@ -580,7 +602,12 @@ class SimplePlay {
                 navigator.mediaSession.playbackState = "paused";
             }
             if (!!this.onstop) {
-                this.onstop();
+                try {
+                    this.onstop();
+                }
+                catch (error) {
+                    console.error("Fail to execute onstop()", error);
+                }
             }
             console.info("Stopped playback");
         }
@@ -598,7 +625,12 @@ class SimplePlay {
                 navigator.mediaSession.playbackState = "paused";
             }
             if (!!this.onpause) {
-                this.onpause();
+                try {
+                    this.onpause();
+                }
+                catch (error) {
+                    console.error("Fail to execute onpause()", error);
+                }
             }
             console.info("Paused playback");
         }
@@ -674,7 +706,12 @@ class SimplePlay {
         this.#volumeAdjustor.gain.value = this.#volumeLevel;
         localStorage.setItem(_a.VOLUME_PERSISTENCE_KEY, value.toString());
         if (!!this.onvolumechange) {
-            this.onvolumechange(this.#volumeLevel);
+            try {
+                this.onvolumechange(this.#volumeLevel);
+            }
+            catch (error) {
+                console.error("Fail to execute onvolumechange()", error);
+            }
         }
         if (!!this.#volumeControl) {
             this.#volumeControl.value = this.#volumeLevel.toString();
