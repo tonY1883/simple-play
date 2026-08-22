@@ -242,7 +242,7 @@ class SimplePlay {
             console.warn(`Unexpected type for volume control input: expected 'range' but got ${ele.type}. Control may not function properly.`);
         }
         this.#volumeControl = ele;
-        this.#volumeControl.step = (100 / this.#volumeControlSteps / 100).toString();
+        this.#volumeControl.step = (this.#maxVolume / this.#volumeControlSteps).toString();
         this.#volumeControl.value = this.#volumeLevel.toString();
         this.#volumeControl.min = "0";
         this.#volumeControl.max = this.#maxVolume.toString();
@@ -678,7 +678,7 @@ class SimplePlay {
      * Get the current playback volume setting in terms of {@linkcode volumeControlSteps}.
      */
     get playbackVolumeLevel() {
-        return Math.floor(this.#volumeLevel / (this.#maxVolume / this.#volumeControlSteps));
+        return Math.floor((this.#volumeLevel / this.#maxVolume) * this.#volumeControlSteps);
     }
     /**
      * Maximum allowed volume level, in terms of multiples of the source audio volume.
