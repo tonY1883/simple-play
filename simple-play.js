@@ -669,24 +669,31 @@ class SimplePlay {
         return null;
     }
     /**
-     * Get the current playback volume;
+     * Get the current playback volume setting;
      */
     get playbackVolume() {
         return this.#volumeLevel;
     }
     /**
-     * Get the current playback volume level in terms of {@linkcode volumeControlSteps}.
+     * Get the current playback volume setting in terms of {@linkcode volumeControlSteps}.
      */
     get playbackVolumeLevel() {
         return Math.floor(this.#volumeLevel / (this.#maxVolume / this.#volumeControlSteps));
     }
     /**
-     * Set the maxnimum allowed volume level, in terms of multiples of the source audio volume.
+     * Maximum allowed volume level, in terms of multiples of the source audio volume.
      *
      * The default maximum volume level is `1`.
-     * @param maxVolume
      */
-    setMaxVolume(maxVolume) {
+    get maxVolume() {
+        return this.maxVolume;
+    }
+    /**
+     * Maximum allowed volume level, in terms of multiples of the source audio volume.
+     *
+     * The default maximum volume level is `1`.
+     */
+    set maxVolume(maxVolume) {
         if (maxVolume <= 0) {
             console.error(`invalid max volume configuration ${maxVolume}, ignoring`);
             return;
@@ -697,7 +704,7 @@ class SimplePlay {
         }
     }
     /**
-     * Set the playback volume level. Value level ranges from 0 - 1 (inclusive).
+     * Set the playback volume level. Value level ranges from 0 to the configured maximum volume.
      */
     setVolume(value) {
         value = Math.max(0, Math.min(this.#maxVolume, value)); //clamp value to valid range
@@ -791,8 +798,11 @@ class SimplePlay {
         }
     }
     /**
-     * Disable/enable the default audio output.
-     * @param status output staus to be set.
+     * Enable or disable the default system audio output.
+     *
+     * Disable this if you wish to use custom output via {@linkcode lineOut}.
+     *
+     * @param status True to enable, false to disable.
      */
     toggleDefaultOutput(status) {
         if (!status) {
@@ -803,15 +813,18 @@ class SimplePlay {
         }
     }
     /**
-     * Web Audio compatible output to allow custom audio processing.
+     * Web Audio API compatible output for custom audio processing.
      *
-     * This output is not affected by volume control.
+     * This output is not affected by {@linkcode playbackVolume} adjustments.
      *
-     * @return A `MediaStreamAudioDestinationNode`
+     * @returns A Web Audio `AudioNode`.
      */
     get lineOut() {
         return this.#lineOutNode;
     }
+    /**
+     * Web Audio API `AudioContext` in use by this `SimplePlay` instance.
+     */
     get context() {
         return this.#audioContext;
     }
