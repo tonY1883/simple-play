@@ -80,9 +80,11 @@ For detailed usage, refer to the example site and the code comments.
 
 `onstop`: Callback triggers on track stop
 
-`onpause`: allback triggers on track pause
+`onpause`: Callback triggers on track pause
 
 `onsetmediasessionmeta`: Hook method to customize the information displayed on browser/system media control via Media Session API. This method is expected to return a `MediaMetadataInit` object.
+
+`onvolumechange`: Callback triggers on volume change. New volume value is provided as the parameter to the function.
 
 `currentTrackDuration`: Get the total playback time of the current track in seconds.
 
@@ -96,7 +98,11 @@ For detailed usage, refer to the example site and the code comments.
 
 `volumeControlSteps`: The total number of steps available to control the volume. This value can be changed during runtime.
 
-`lineOut`: A `MediaStreamAudioDestinationNode` to allow custom audio processing via Web Audio API. You can feed this node as the input to your audio graph.
+`maxVolume`: Maximum allowed volume. Default value is `1`.
+
+`lineOut`: An `AudioNode` to allow custom audio processing via Web Audio API. You can feed this node as the input to your own audio graph.
+
+`context`: The Web Audio `AudioContext` in use by th SimplePlay instance.
 
 
 #### Methods
@@ -147,7 +153,7 @@ For detailed usage, refer to the example site and the code comments.
 
 `setVolume(value)`: Set the playback volume level. Value level ranges from 0 - 1 (inclusive).
 
-`changeVolumeByStep(increase)`: Change the volume by 1 `volumeControlStep`. The parameter indicates the change direction. (`true` for increase)
+`changeVolumeByStep(increase)`: Change the volume by 1 `volumeControlStep`. The parameter controls the change direction. (`true` for increase)
 
 `toggleLooping()`: Enable/disable looping.
 
