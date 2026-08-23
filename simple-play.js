@@ -79,10 +79,6 @@ class SimplePlay {
         this.#currentTrack = null;
         this.#trackPlayer = new Audio();
         this.#audioContext = new AudioContext();
-        const hook = () => this.#audioContext.resume();
-        ["click", "keydown", "touchstart"].forEach((evt) => {
-            window.addEventListener(evt, hook, { once: true });
-        });
         this.#source = this.#audioContext.createMediaElementSource(this.#trackPlayer);
         this.#lineOutNode = this.#audioContext.createGain();
         this.#source.connect(this.#lineOutNode);
@@ -110,7 +106,12 @@ class SimplePlay {
                 this.#trackSeekbar.value = this.currentTrackElapsedTime?.toString() || "0";
             }
             if (!!this.onplayend && !this.#seeking && this.currentTrackRemainingTime === 0) {
-                this.onplayend();
+                try {
+                    this.onplayend();
+                }
+                catch (error) {
+                    console.error("Fail to execute onplayend()", error);
+                }
             }
         };
         this.#trackPlayer.onended = () => {
@@ -241,7 +242,7 @@ class SimplePlay {
             console.warn(`Unexpected type for volume control input: expected 'range' but got ${ele.type}. Control may not function properly.`);
         }
         this.#volumeControl = ele;
-        this.#volumeControl.step = (100 / this.#volumeControlSteps / 100).toString();
+        this.#volumeControl.step = (this.#maxVolume / this.#volumeControlSteps).toString();
         this.#volumeControl.value = this.#volumeLevel.toString();
         this.#volumeControl.min = "0";
         this.#volumeControl.max = this.#maxVolume.toString();
@@ -503,10 +504,25 @@ class SimplePlay {
                         this.#trackAlbumArtDisplay.appendChild(this.#albumArtPlaceholder);
                     }
                     if ("mediaSession" in navigator) {
-                        navigator.mediaSession.metadata = new MediaMetadata(this.onsetmediasessionmeta(meta));
+                        try {
+                            const metaData = !!this.onsetmediasessionmeta ? this.onsetmediasessionmeta(meta) : meta;
+                            navigator.mediaSession.metadata = new MediaMetadata(metaData);
+                        }
+                        catch (error) {
+                            console.error("Unable to set media metadata, falling back to default", error);
+                            navigator.mediaSession.metadata = new MediaMetadata(meta);
+                        }
                     }
                     if (!!this.ontrackset) {
-                        this.ontrackset();
+                        try {
+                            this.ontrackset();
+                        }
+                        catch (error) {
+                            console.error("Fail to execute ontrackset()", error);
+                        }
+                    }
+                    if (this.#audioContext.state !== "running") {
+                        this.#audioContext.resume();
                     }
                     this.#playTrack();
                 });
@@ -555,7 +571,12 @@ class SimplePlay {
                     navigator.mediaSession.playbackState = "playing";
                 }
                 if (!!this.onplay) {
-                    this.onplay();
+                    try {
+                        this.onplay();
+                    }
+                    catch (error) {
+                        console.error("Fail to execute onplay()", error);
+                    }
                 }
             })
                 .catch((e) => {
@@ -581,7 +602,12 @@ class SimplePlay {
                 navigator.mediaSession.playbackState = "paused";
             }
             if (!!this.onstop) {
-                this.onstop();
+                try {
+                    this.onstop();
+                }
+                catch (error) {
+                    console.error("Fail to execute onstop()", error);
+                }
             }
             console.info("Stopped playback");
         }
@@ -599,7 +625,12 @@ class SimplePlay {
                 navigator.mediaSession.playbackState = "paused";
             }
             if (!!this.onpause) {
-                this.onpause();
+                try {
+                    this.onpause();
+                }
+                catch (error) {
+                    console.error("Fail to execute onpause()", error);
+                }
             }
             console.info("Paused playback");
         }
@@ -638,24 +669,31 @@ class SimplePlay {
         return null;
     }
     /**
-     * Get the current playback volume;
+     * Get the current playback volume setting;
      */
     get playbackVolume() {
         return this.#volumeLevel;
     }
     /**
-     * Get the current playback volume level in terms of {@linkcode volumeControlSteps}.
+     * Get the current playback volume setting in terms of {@linkcode volumeControlSteps}.
      */
     get playbackVolumeLevel() {
-        return Math.floor(this.#volumeLevel / (this.#maxVolume / this.#volumeControlSteps));
+        return Math.floor((this.#volumeLevel / this.#maxVolume) * this.#volumeControlSteps);
     }
     /**
-     * Set the maxnimum allowed volume level, in terms of multiples of the source audio volume.
+     * Maximum allowed volume level, in terms of multiples of the source audio volume.
      *
      * The default maximum volume level is `1`.
-     * @param maxVolume
      */
-    setMaxVolume(maxVolume) {
+    get maxVolume() {
+        return this.maxVolume;
+    }
+    /**
+     * Maximum allowed volume level, in terms of multiples of the source audio volume.
+     *
+     * The default maximum volume level is `1`.
+     */
+    set maxVolume(maxVolume) {
         if (maxVolume <= 0) {
             console.error(`invalid max volume configuration ${maxVolume}, ignoring`);
             return;
@@ -666,7 +704,7 @@ class SimplePlay {
         }
     }
     /**
-     * Set the playback volume level. Value level ranges from 0 - 1 (inclusive).
+     * Set the playback volume level. Value level ranges from 0 to the configured maximum volume.
      */
     setVolume(value) {
         value = Math.max(0, Math.min(this.#maxVolume, value)); //clamp value to valid range
@@ -675,7 +713,12 @@ class SimplePlay {
         this.#volumeAdjustor.gain.value = this.#volumeLevel;
         localStorage.setItem(_a.VOLUME_PERSISTENCE_KEY, value.toString());
         if (!!this.onvolumechange) {
-            this.onvolumechange(this.#volumeLevel);
+            try {
+                this.onvolumechange(this.#volumeLevel);
+            }
+            catch (error) {
+                console.error("Fail to execute onvolumechange()", error);
+            }
         }
         if (!!this.#volumeControl) {
             this.#volumeControl.value = this.#volumeLevel.toString();
@@ -755,8 +798,11 @@ class SimplePlay {
         }
     }
     /**
-     * Disable/enable the default audio output.
-     * @param status output staus to be set.
+     * Enable or disable the default system audio output.
+     *
+     * Disable this if you wish to use custom output via {@linkcode lineOut}.
+     *
+     * @param status True to enable, false to disable.
      */
     toggleDefaultOutput(status) {
         if (!status) {
@@ -767,15 +813,18 @@ class SimplePlay {
         }
     }
     /**
-     * Web Audio compatible output to allow custom audio processing.
+     * Web Audio API compatible output for custom audio processing.
      *
-     * This output is not affected by volume control.
+     * This output is not affected by {@linkcode playbackVolume} adjustments.
      *
-     * @return A `MediaStreamAudioDestinationNode`
+     * @returns A Web Audio `AudioNode`.
      */
     get lineOut() {
         return this.#lineOutNode;
     }
+    /**
+     * Web Audio API `AudioContext` in use by this `SimplePlay` instance.
+     */
     get context() {
         return this.#audioContext;
     }
