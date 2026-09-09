@@ -663,7 +663,7 @@ class SimplePlay {
      * Get the remaing playback time of the current track in seconds.
      */
     get currentTrackRemainingTime() {
-        if (!!this.currentTrackElapsedTime && !!this.currentTrackDuration) {
+        if (!Number.isNaN(this.currentTrackElapsedTime) && !Number.isNaN(this.currentTrackDuration)) {
             return this.currentTrackDuration - this.currentTrackElapsedTime;
         }
         return null;
