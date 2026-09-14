@@ -73,6 +73,8 @@ class SimplePlay {
     onpause;
     /** Hook for processing Media Session API metadata.*/
     onsetmediasessionmeta;
+    /** Hook for gettting track source url from the indexed track info. Useful if track info has been customized with alternate path.*/
+    trackSourceProvider;
     constructor() {
         //setup media
         this.#dBHelper = new MusicDBHelper();
@@ -140,6 +142,7 @@ class SimplePlay {
             });
         }
         this.onsetmediasessionmeta = (data) => data;
+        this.trackSourceProvider = (track) => track.src;
         //setup volume setting
         //volume processing
         this.#volumeAdjustor = new GainNode(this.#audioContext);
@@ -460,7 +463,7 @@ class SimplePlay {
         if (!!track) {
             //unset the current track first
             this.#clearCurrentTrack();
-            this.#loadTrack(track.src, () => {
+            this.#loadTrack(this.trackSourceProvider(track), () => {
                 this.#currentTrack = track;
                 if (!!this.#trackNameDisplay) {
                     this.#trackNameDisplay.innerText = track.name;
@@ -505,8 +508,7 @@ class SimplePlay {
                     }
                     if ("mediaSession" in navigator) {
                         try {
-                            const metaData = !!this.onsetmediasessionmeta ? this.onsetmediasessionmeta(meta) : meta;
-                            navigator.mediaSession.metadata = new MediaMetadata(metaData);
+                            navigator.mediaSession.metadata = new MediaMetadata(this.onsetmediasessionmeta(meta));
                         }
                         catch (error) {
                             console.error("Unable to set media metadata, falling back to default", error);
