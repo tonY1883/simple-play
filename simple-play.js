@@ -547,7 +547,7 @@ class SimplePlay {
                 let image = await this.#dBHelper.getCoverArt(track.cover);
                 if (image === undefined) {
                     try {
-                        const response = await fetch(`.simple_play_data/${track.cover}.txt`, { cache: "no-store" });
+                        const response = await fetch(`.simple_play_data/covers/${track.cover}.txt`, { cache: "no-store" });
                         const coverData = await response.text();
                         await this.#dBHelper.updateCoverArtIndex([{ id: track.cover, data: base64ToBlob(coverData) }]);
                         image = await this.#dBHelper.getCoverArt(track.cover);

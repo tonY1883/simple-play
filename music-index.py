@@ -28,10 +28,11 @@ accept_file_formats = [
 ]
 
 data_dir_path = Path('.simple_play_data')
-if data_dir_path.exists():
-	shutil.rmtree(data_dir_path)
+cover_dir_path = data_dir_path.joinpath('covers')
+if cover_dir_path.exists():
+	shutil.rmtree(cover_dir_path) 
 data_dir_path.mkdir(parents = True, exist_ok = True)
-data_dir_path.joinpath('covers').mkdir(exist_ok = True, parents = True)
+cover_dir_path.mkdir(exist_ok = True, parents = True)
 files = list(itertools.chain.from_iterable(map((lambda x: list(Path(dir_name).rglob(x))), accept_file_formats)))
 total_count = len(files)
 pbar = tqdm(total = total_count, leave = True)
@@ -99,7 +100,7 @@ with open(data_dir_path.joinpath('index.json'), 'w', encoding = 'utf8') as fp:
 	json.dump(tracks, fp, ensure_ascii = False)
 for md5_hash, b64_data in cover_art_data.items():
 	try:
-		with open(data_dir_path.joinpath(f"{md5_hash}.txt"), "w") as f:
+		with open(cover_dir_path.joinpath(f"{md5_hash}.txt"), "w") as f:
 			f.write(b64_data)
 	except Exception as e:
 		print(f"Failed to write {md5_hash}: {e}")
