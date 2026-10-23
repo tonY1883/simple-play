@@ -188,7 +188,10 @@ class SimplePlay {
      */
     setPlayButton(ele) {
         this.#playButton = ele;
-        this.#playButton?.addEventListener("click", () => this.play());
+        this.#playButton?.addEventListener("click", (e) => {
+            e.stopPropagation();
+            this.play();
+        });
     }
     /**
      * Configure ui element for playback controls.
@@ -197,7 +200,10 @@ class SimplePlay {
      */
     setPauseButton(ele) {
         this.#pauseButton = ele;
-        this.#pauseButton?.addEventListener("click", () => this.pause());
+        this.#pauseButton?.addEventListener("click", (e) => {
+            e.stopPropagation();
+            this.pause();
+        });
     }
     /**
      * Configure ui element for playback controls.
@@ -206,7 +212,10 @@ class SimplePlay {
      */
     setStopButton(ele) {
         this.#stopButton = ele;
-        this.#stopButton?.addEventListener("click", () => this.stop());
+        this.#stopButton?.addEventListener("click", (e) => {
+            e.stopPropagation();
+            this.stop();
+        });
     }
     /**
      * Configure the toogle for looping.
@@ -215,7 +224,10 @@ class SimplePlay {
      */
     setLoopButton(ele) {
         this.#loopButton = ele;
-        this.#loopButton.addEventListener("click", () => this.toggleLooping());
+        this.#loopButton.addEventListener("click", (e) => {
+            e.stopPropagation();
+            this.toggleLooping();
+        });
         this.#updateLoopingDisplay();
     }
     /**
@@ -225,7 +237,10 @@ class SimplePlay {
      */
     setRandomButton(ele) {
         this.#randomButton = ele;
-        this.#randomButton.addEventListener("click", () => this.toggleRandom());
+        this.#randomButton.addEventListener("click", (e) => {
+            e.stopPropagation();
+            this.toggleRandom();
+        });
         this.#updateRandomDisplay();
     }
     /**
