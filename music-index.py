@@ -120,7 +120,7 @@ for idx, file in enumerate(files, start = 1):
 				if cover_art is not None:
 					encoded_data = base64.b64encode(cover_art).decode("utf-8")
 					if len(encoded_data) > 0:
-						key = hashlib.md5(cover_art).hexdigest()
+						key = hashlib.blake2b(cover_art, digest_size = 8).hexdigest()
 						cover_art_data[key] = encoded_data
 						data["cover"] = key
 				temp_index.append(data)
@@ -143,4 +143,5 @@ if len(obsolete_index) > 0:
 		for old_img in tqdm(obsolete_index):
 			cover_dir_path.joinpath(f"{old_img["cover"]}.txt").unlink(missing_ok=True)
 with open(data_dir_path.joinpath("index-hash.txt"), "w") as checksum_file:
-	checksum_file.write(hashlib.md5(json.dumps(temp_index).encode('utf-8')).hexdigest())
+	checksum_file.write(
+		hashlib.blake2b(json.dumps(temp_index).encode('utf-8'), digest_size = 16).hexdigest())
