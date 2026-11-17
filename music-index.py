@@ -64,6 +64,7 @@ else:
 path_hash = {f["src"] for f in temp_index}
 files = list(itertools.chain.from_iterable(map((lambda x: list(Path(dir_name).rglob(x))), accept_file_formats)))
 total_count = len(files)
+total_indexed_count = max((item["index"] for item in temp_index), default = 0);
 pbar = tqdm(total = total_count, leave = True)
 for idx, file in enumerate(files, start = 1):
 	try:
@@ -72,7 +73,7 @@ for idx, file in enumerate(files, start = 1):
 			if file.is_file():
 				audio = mutagen.File(str(file), easy = True)
 				data = {}
-				data["index"] = idx
+				data["index"] = total_indexed_count + idx
 				data["src"] = urllib.parse.quote(str(file))
 				if 'title' in audio:
 					pbar.set_description(str(audio['title'][0]))
