@@ -22,6 +22,8 @@ class SimplePlay {
     //basic ui pane
     #trackListDisplay;
     #trackListItemAdapter;
+    //for display sorting
+    #stringSorter = new Intl.Collator();
     //control elements
     #playButton;
     #pauseButton;
@@ -163,10 +165,10 @@ class SimplePlay {
             .filter(Boolean)
             .join(":");
     }
-    static trackSorter(a, b) {
+    #trackSorter(a, b) {
         if (!!a.album && !!b.album) {
             return a.album !== b.album
-                ? a.album.localeCompare(b.album)
+                ? this.#stringSorter.compare(a.album, b.album)
                 : a.albumDisc !== b.albumDisc
                     ? a.albumDisc - b.albumDisc
                     : a.albumIndex - b.albumIndex;
@@ -178,7 +180,7 @@ class SimplePlay {
             return -1;
         }
         else {
-            return a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
+            return this.#stringSorter.compare(a.name, b.name);
         }
     }
     /**
@@ -415,7 +417,7 @@ class SimplePlay {
             //find exact match first, then append word match.
             let result = this.#trackList
                 .filter((t) => t.name.toLowerCase().includes(filter.trim().toLowerCase()))
-                .sort(_a.trackSorter);
+                .sort((a, b) => this.#trackSorter(a, b));
             result
                 .concat(this.#trackList
                 .filter((t) => filter
@@ -424,7 +426,7 @@ class SimplePlay {
                 .split(" ")
                 .every((kw) => t.name?.toLowerCase().includes(kw) || t.album?.toLowerCase().includes(kw)) &&
                 !!!result.find((rt) => rt.index === t.index))
-                .sort(_a.trackSorter))
+                .sort((a, b) => this.#trackSorter(a, b)))
                 .forEach((track) => {
                 const item = this.#trackListItemAdapter(track);
                 item.onclick = (e) => {
