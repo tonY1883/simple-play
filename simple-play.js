@@ -22,6 +22,8 @@ class SimplePlay {
     //basic ui pane
     #trackListDisplay;
     #trackListItemAdapter;
+    //for display sorting
+    #stringSorter = new Intl.Collator();
     //control elements
     #playButton;
     #pauseButton;
@@ -73,6 +75,8 @@ class SimplePlay {
     onpause;
     /** Hook for processing Media Session API metadata.*/
     onsetmediasessionmeta;
+    /** Hook for gettting track source url from the indexed track info. Useful if track info has been customized with alternate path.*/
+    trackSourceProvider;
     constructor() {
         //setup media
         this.#dBHelper = new MusicDBHelper();
@@ -140,6 +144,7 @@ class SimplePlay {
             });
         }
         this.onsetmediasessionmeta = (data) => data;
+        this.trackSourceProvider = (track) => track.src;
         //setup volume setting
         //volume processing
         this.#volumeAdjustor = new GainNode(this.#audioContext);
@@ -160,10 +165,10 @@ class SimplePlay {
             .filter(Boolean)
             .join(":");
     }
-    static trackSorter(a, b) {
+    #trackSorter(a, b) {
         if (!!a.album && !!b.album) {
             return a.album !== b.album
-                ? a.album.localeCompare(b.album)
+                ? this.#stringSorter.compare(a.album, b.album)
                 : a.albumDisc !== b.albumDisc
                     ? a.albumDisc - b.albumDisc
                     : a.albumIndex - b.albumIndex;
@@ -175,7 +180,7 @@ class SimplePlay {
             return -1;
         }
         else {
-            return a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
+            return this.#stringSorter.compare(a.name, b.name);
         }
     }
     /**
@@ -185,7 +190,10 @@ class SimplePlay {
      */
     setPlayButton(ele) {
         this.#playButton = ele;
-        this.#playButton?.addEventListener("click", () => this.play());
+        this.#playButton?.addEventListener("click", (e) => {
+            e.stopPropagation();
+            this.play();
+        });
     }
     /**
      * Configure ui element for playback controls.
@@ -194,7 +202,10 @@ class SimplePlay {
      */
     setPauseButton(ele) {
         this.#pauseButton = ele;
-        this.#pauseButton?.addEventListener("click", () => this.pause());
+        this.#pauseButton?.addEventListener("click", (e) => {
+            e.stopPropagation();
+            this.pause();
+        });
     }
     /**
      * Configure ui element for playback controls.
@@ -203,7 +214,10 @@ class SimplePlay {
      */
     setStopButton(ele) {
         this.#stopButton = ele;
-        this.#stopButton?.addEventListener("click", () => this.stop());
+        this.#stopButton?.addEventListener("click", (e) => {
+            e.stopPropagation();
+            this.stop();
+        });
     }
     /**
      * Configure the toogle for looping.
@@ -212,7 +226,10 @@ class SimplePlay {
      */
     setLoopButton(ele) {
         this.#loopButton = ele;
-        this.#loopButton.addEventListener("click", () => this.toggleLooping());
+        this.#loopButton.addEventListener("click", (e) => {
+            e.stopPropagation();
+            this.toggleLooping();
+        });
         this.#updateLoopingDisplay();
     }
     /**
@@ -222,7 +239,10 @@ class SimplePlay {
      */
     setRandomButton(ele) {
         this.#randomButton = ele;
-        this.#randomButton.addEventListener("click", () => this.toggleRandom());
+        this.#randomButton.addEventListener("click", (e) => {
+            e.stopPropagation();
+            this.toggleRandom();
+        });
         this.#updateRandomDisplay();
     }
     /**
@@ -397,7 +417,7 @@ class SimplePlay {
             //find exact match first, then append word match.
             let result = this.#trackList
                 .filter((t) => t.name.toLowerCase().includes(filter.trim().toLowerCase()))
-                .sort(_a.trackSorter);
+                .sort((a, b) => this.#trackSorter(a, b));
             result
                 .concat(this.#trackList
                 .filter((t) => filter
@@ -406,7 +426,7 @@ class SimplePlay {
                 .split(" ")
                 .every((kw) => t.name?.toLowerCase().includes(kw) || t.album?.toLowerCase().includes(kw)) &&
                 !!!result.find((rt) => rt.index === t.index))
-                .sort(_a.trackSorter))
+                .sort((a, b) => this.#trackSorter(a, b)))
                 .forEach((track) => {
                 const item = this.#trackListItemAdapter(track);
                 item.onclick = (e) => {
@@ -460,7 +480,7 @@ class SimplePlay {
         if (!!track) {
             //unset the current track first
             this.#clearCurrentTrack();
-            this.#loadTrack(track.src, () => {
+            this.#loadTrack(this.trackSourceProvider(track), () => {
                 this.#currentTrack = track;
                 if (!!this.#trackNameDisplay) {
                     this.#trackNameDisplay.innerText = track.name;
@@ -505,8 +525,7 @@ class SimplePlay {
                     }
                     if ("mediaSession" in navigator) {
                         try {
-                            const metaData = !!this.onsetmediasessionmeta ? this.onsetmediasessionmeta(meta) : meta;
-                            navigator.mediaSession.metadata = new MediaMetadata(metaData);
+                            navigator.mediaSession.metadata = new MediaMetadata(this.onsetmediasessionmeta(meta));
                         }
                         catch (error) {
                             console.error("Unable to set media metadata, falling back to default", error);
@@ -545,7 +564,7 @@ class SimplePlay {
                 let image = await this.#dBHelper.getCoverArt(track.cover);
                 if (image === undefined) {
                     try {
-                        const response = await fetch(`.simple_play_data/${track.cover}.txt`, { cache: "no-store" });
+                        const response = await fetch(`.simple_play_data/covers/${track.cover}.txt`, { cache: "no-store" });
                         const coverData = await response.text();
                         await this.#dBHelper.updateCoverArtIndex([{ id: track.cover, data: base64ToBlob(coverData) }]);
                         image = await this.#dBHelper.getCoverArt(track.cover);
@@ -663,7 +682,7 @@ class SimplePlay {
      * Get the remaing playback time of the current track in seconds.
      */
     get currentTrackRemainingTime() {
-        if (!!this.currentTrackElapsedTime && !!this.currentTrackDuration) {
+        if (!Number.isNaN(this.currentTrackElapsedTime) && !Number.isNaN(this.currentTrackDuration)) {
             return this.currentTrackDuration - this.currentTrackElapsedTime;
         }
         return null;
