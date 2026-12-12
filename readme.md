@@ -86,6 +86,10 @@ For detailed usage, refer to the example site and the code comments.
 
 `onvolumechange`: Callback triggers on volume change. New volume value is provided as the parameter to the function.
 
+`trackSourceProvider`: Hook method for extracting track source url from the selected track info
+object. Useful if track info has been customized with additional path properties. This function must
+return a string of the path to the audio file for the app to load the selected audio track.*/
+
 `currentTrackDuration`: Get the total playback time of the current track in seconds.
 
 `currentTrackElapsedTime`: Get the elapsed playback time of the current track in seconds.
@@ -103,7 +107,6 @@ For detailed usage, refer to the example site and the code comments.
 `lineOut`: An `AudioNode` to allow custom audio processing via Web Audio API. You can feed this node as the input to your own audio graph.
 
 `context`: The Web Audio `AudioContext` in use by th SimplePlay instance.
-
 
 #### Methods
 
